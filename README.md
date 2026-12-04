@@ -91,11 +91,11 @@ dossier stablyai/orca
 写到**你当前工作目录**，不在 skill 目录里。skill 是工具，产物属于你正在做的那个项目。
 
 ```
-你的项目/.repo-radar/archive/<owner>__<repo>.md
-你的项目/.repo-radar/index.md
+你的项目/.dossier/archive/<owner>__<repo>.md
+你的项目/.dossier/index.md
 ```
 
-`.repo-radar/` 下只有这两样是产物。原始 JSON、临时脚本、下载的源码都不落盘——判据是「删掉这个文件，报告还成不成立」。
+`.dossier/` 下只有这两样是产物。原始 JSON、临时脚本、下载的源码都不落盘——判据是「删掉这个文件，报告还成不成立」。
 
 ## 它做不到的
 
@@ -111,7 +111,7 @@ dossier stablyai/orca
 不要。三个接口都免费，无 token 上限 60 次/小时，一次分析 7–8 次请求。设 `GITHUB_TOKEN` 可以解除限流。
 
 **它会改我的项目吗？**
-只会新建 `.repo-radar/` 一个目录。
+只会新建 `.dossier/` 一个目录。
 
 **中文项目支持吗？**
 支持，README 是中文的照样分析。

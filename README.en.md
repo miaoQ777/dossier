@@ -93,8 +93,8 @@ Five dimensions (activity, maturity, adoption, maintainability, onboarding cost)
 Written into **your current working directory**, not into the skill folder. The skill is a tool; the artifacts belong to the project you're working on.
 
 ```
-your-project/.repo-radar/archive/<owner>__<repo>.md
-your-project/.repo-radar/index.md
+your-project/.dossier/archive/<owner>__<repo>.md
+your-project/.dossier/index.md
 ```
 
 Only those two are artifacts. Raw API JSON, temp scripts and downloaded sources are never persisted.
@@ -113,7 +113,7 @@ Only those two are artifacts. Raw API JSON, temp scripts and downloaded sources 
 No. All three endpoints are free; 60 requests/hour unauthenticated, and one analysis costs 7–8 requests. Set `GITHUB_TOKEN` to lift the limit.
 
 **Will it touch my project?**
-It creates one directory: `.repo-radar/`.
+It creates one directory: `.dossier/`.
 
 **Can I get the report in English?**
 Yes. The report follows the language you ask in — English question, English report; Japanese question, Japanese report. Block names are translated by the model; the structure stays identical. A bare repo name alone won't switch it, so that case falls back to Chinese.

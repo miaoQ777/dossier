@@ -1,5 +1,5 @@
 # 分析产物，不进版本库
-.repo-radar/
+.dossier/
 
 node_modules/
 *.log
