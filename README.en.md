@@ -12,7 +12,7 @@ Not a leaderboard. Not "trending this week".
 
 Use it when you already know *which* thing you're looking at, but haven't seen through it yet. dossier doesn't pick for you — it does the looking, so your decision has something to stand on.
 
-> **Note:** the report defaults to Chinese. Ask in English (or say "in English") and you get the English block names — same structure, same rules. A bare repo name is *not* a language signal, so it falls back to Chinese.
+> **Note:** the report follows the language you write in — ask in English, Japanese or Chinese and you get that language, with the same block structure. A bare repo name carries no language signal, so it falls back to Chinese.
 
 ## Install
 
@@ -116,7 +116,7 @@ No. All three endpoints are free; 60 requests/hour unauthenticated, and one anal
 It creates one directory: `.repo-radar/`.
 
 **Can I get the report in English?**
-Yes — ask in English, or say "in English". Block names switch to their English equivalents; structure and rules stay identical. A bare repo name alone won't switch it, because names are English by nature and carry no language signal.
+Yes. The report follows the language you ask in — English question, English report; Japanese question, Japanese report. Block names are translated by the model; the structure stays identical. A bare repo name alone won't switch it, so that case falls back to Chinese.
 
 **Why is this repo 100% JavaScript?**
 GitHub's language bar counts code files only — Markdown is excluded. The only code here is a 13 KB `probe.mjs`, hence 100%. Skills are not "written in JS"; most are pure Markdown.
