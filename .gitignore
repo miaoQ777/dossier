@@ -1,0 +1,10 @@
+# 分析产物，不进版本库
+.repo-radar/
+
+node_modules/
+*.log
+
+# 系统
+.DS_Store
+Thumbs.db
+desktop.ini
