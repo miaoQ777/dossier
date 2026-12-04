@@ -372,3 +372,30 @@ README 没有完整示例时，写「README 只给了单步命令，没有从头
 - 带视情况块，1000–1600 字
 - 超过 1800 字 = 没读完就写了，删
 - 判据不是字数，是「读完能不能决定装不装」。能决定，短一点更好。
+
+# 英文报告的块名
+
+用户用英文提问时（判定规则见 `SKILL.md` 的「报告语言」），块名换成右列。核心/视情况、顺序、删块方式、所有写作规则一条都不改。
+
+| 块 | English |
+|---|---|
+| 这是什么东西 | What this is |
+| 为什么会有它 | Why it exists |
+| 现实中要动的手 | What you physically do |
+| 怎么跑起来 | Getting it running |
+| 门槛 | Prerequisites |
+| 坑 | Pitfalls |
+| 容易混淆的地方 | Often confused with |
+| 同类怎么选 | Alternatives, and how to choose |
+| 好物分享 | Better pick |
+| 谁在做 | Who's behind it |
+| 用之前 / 用之后 | Before / after |
+| 你该怎么用 | How you'd use it |
+| 默认动作 | Default action |
+| 数据明细 | Data details |
+
+三条跟着变的：
+
+- 「你」写成 **you**，语气一样直接，不要写成 `It is recommended that users...`
+- 坑下面的三个小标题：`Confirmed issues` / `Feature gaps` / `Unverified`
+- 数据明细里的字段名保持接口原样（`stars`、`commits30d`），不要翻译
