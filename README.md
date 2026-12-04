@@ -1,86 +1,123 @@
+**[English](README.en.md)** · 简体中文
+
 # dossier
 
-点一个项目的名字，给你一份卷宗。
+> 点一个项目的名字，给你一份卷宗。
 
-不是排行榜，不是「本周热门」。是你已经知道要看哪个东西、但还没看透它的时候，用它。
+[![License](https://img.shields.io/badge/license-MIT-3da639?style=flat)](LICENSE)
+[![Node](https://img.shields.io/badge/node-%E2%89%A518-3c873a?style=flat)](https://nodejs.org)
+[![Agent Skill](https://img.shields.io/badge/agent-skill-6e40c9?style=flat)](#)
 
-## 它做什么
+不是排行榜，不是「本周热门」。
 
-给一个项目名（仓库、npm 包、PyPI 包、DSH 插件），它去官方接口取可追溯的数据，然后回答四件事：
-
-- 这到底是什么东西——软件、提示词、库，还是要你拆路由器的硬件工具
-- 拿到它要付出什么——门槛、依赖、现实中要动的手
-- 它有什么坑——带 issue 编号和链接，三档证据分级
-- 你该不该用——用之前和用之后差在哪，以及一句明确的默认动作
-
-每条结论都挂数据来源。查不到就写「未获取」，不编。
+是你已经知道要看哪个东西、但还没看透它的时候，用它。dossier 不替你决定看谁，它负责替你把一个东西看穿，然后给你的决定一块能站住的地方。
 
 ## 装
-
-把整个目录放进你的 skills 目录：
-
-| 工具 | 目录 |
-|---|---|
-| DeepSeek Harness | `~/.dsh/skills/dossier` |
-| Claude Code | `~/.claude/skills/dossier` |
-| 其他 | 它自己的 skills 目录 |
 
 ```bash
 git clone https://github.com/miaoQ777/dossier ~/.dsh/skills/dossier
 ```
 
-要求：**Node 18 以上**。不装任何 npm 依赖，`probe.mjs` 只用 Node 内置的 `fetch`。
+| 工具 | skills 目录 |
+|---|---|
+| DeepSeek Harness | `~/.dsh/skills/dossier` |
+| Claude Code | `~/.claude/skills/dossier` |
+| 其他 | 它自己的 skills 目录 |
 
-放进去就生效，不用重启。DeepSeek Harness 会扫 `~/.dsh/skills/<名字>/SKILL.md`，只扫一层，所以 `SKILL.md` 必须在这个目录的第一层。
+要求 Node 18+。零依赖，`probe.mjs` 只用 Node 内置的 `fetch`。放进去就生效，不用重启。
 
 ## 用
 
-直接说名字就行：
+直接说名字：
 
 ```
 dossier stablyai/orca
 ```
 
-或者用自然语言触发：
+自然语言也行：
 
 - 「Craft Anything 是干嘛的，靠谱吗」
 - 「这个 GitHub 项目值不值得用」
 - 「Grill me 和 Superpowers 有什么区别」
 - 「`ollama` 和 `llama.cpp` 我该选哪个」
 
-同名的东西很多（`orca` 至少有五个），它会先列候选让你选，不会替你挑星最多的那个。
+同名的东西很多（`orca` 至少有五个），它会先列候选让你选，不会替你挑星最多的那个。工作区里已有同名档案时，它会问你要看旧的还是重跑。
+
+## 它写出来是什么样
+
+下面是 `stablyai/orca` 报告的节选（2026-12-05 抓取）：
+
+> ### 这是什么东西
+> 一个在你电脑上跑的桌面应用，同时有手机遥控端。它不是一个命令行工具，装完是个窗口。
+>
+> ### 门槛
+> - **硬件**：无
+> - **依赖**：外部 —— 要先自己装 Node（README 写 `Node 20 or newer`）
+> - **系统**：macOS / Windows / Linux
+> - **账号付费**：要。跑 agent 用你自己的订阅
+> - **首次见效**：约 10 分钟
+>
+> ### 坑
+> - **旧版 orchestration 命令已失效。** 官方文档原文：`Legacy commands retired — orca orchestration run and run-stop perform no effects.`
+> - **Issue 评论覆盖率 0.07**（11 条样本）。大多数问题没有维护者回复。
+>
+> ### 默认动作
+> 先别装。它的价值在「同时跑几个 agent 互相看」，一个人用不到。
+
+每条结论都挂数据来源。查不到就写「未获取」，不编。
+
+## 它凭什么
+
+报告不是靠「我读了一遍 README」写出来的，是靠两样东西：
+
+**① 取数只走官方接口**
+
+| 来源 | 取什么 | Token |
+|---|---|---|
+| `api.github.com` | 仓库、issue、release、commit 节奏、根目录、README 标题 | 不要（未鉴权 60 次/小时） |
+| `registry.npmjs.org` | 包信息、周下载量 | 不要 |
+| `pypi.org/pypi/<pkg>/json` | 包信息、发布时间 | 不要 |
+
+**② 判断规则是写死的，不是感觉出来的**
+
+五维（活跃度 / 成熟度 / 采用度 / 可维护性 / 上手成本）每一维都有阈值和边界自测。证据分 A/B/C/D 四级，没核验的必须标 C。三条措辞禁令，专门防「看着像结论、其实没证据」的话：
+
+- 作者集中度 **不等于** 团队规模，只能说「最近 100 条提交里前 3 名占 69%」
+- `comments` 覆盖比例 **固定叫**「Issue 评论覆盖率」，不许叫「维护者响应率」
+- 有 tag **不等于** 有正式 Release
 
 ## 产物
 
-分析结果写到**你当前工作目录**下：
+写到**你当前工作目录**，不在 skill 目录里。skill 是工具，产物属于你正在做的那个项目。
 
 ```
 你的项目/.repo-radar/archive/<owner>__<repo>.md
 你的项目/.repo-radar/index.md
 ```
 
-不在 skill 目录里。skill 是工具，产物属于你正在做的那个项目。
-
-二次分析同一个项目时，它会问你：看旧档，还是重跑取新数据。
-
-## 数据源
-
-| 来源 | 用途 | 需要 token 吗 |
-|---|---|---|
-| `api.github.com` | 仓库、issue、release、commit、根目录、README 标题 | 否（未鉴权 60 次/小时） |
-| `registry.npmjs.org` / `api.npmjs.org` | 包信息、周下载量 | 否 |
-| `pypi.org/pypi/<pkg>/json` | 包信息、发布时间 | 否 |
-
-一次分析约 7–8 次请求，一小时能跑 7 个左右。超过会进 403，那时它会降级并在报告末尾说明，不会重试刷接口。
-
-设 `GITHUB_TOKEN` 环境变量可以解除限流。
+`.repo-radar/` 下只有这两样是产物。原始 JSON、临时脚本、下载的源码都不落盘——判据是「删掉这个文件，报告还成不成立」。
 
 ## 它做不到的
 
 - **star 增长速度**：GitHub 不提供历史，只有当前值。要算增量得自己每天存档。
-- **腾讯/阿里等大厂内部项目**：只有开源出来的那部分能查。
-- **纯概念**：「什么是 RAG」这类不触发，那不是它的活。
-- **国内社区讨论**：小红书、抖音、公众号的内容抓不到，只能看 GitHub issue 和文档。
+- **没开源的部分**：大厂内部项目只有开源出来的那截能查。
+- **纯概念**：「什么是 RAG」不触发，那不是它的活。
+- **国内社区**：小红书、抖音、公众号抓不到，只能看 GitHub issue 和官方文档。
+- **桌面软件和 SaaS**：只有能核验到官方仓库或官方包时才分析，否则直说查不到。
+
+## 常见问题
+
+**要花钱吗？**
+不要。三个接口都免费，无 token 上限 60 次/小时，一次分析 7–8 次请求。设 `GITHUB_TOKEN` 可以解除限流。
+
+**它会改我的项目吗？**
+只会新建 `.repo-radar/` 一个目录。
+
+**中文项目支持吗？**
+支持，README 是中文的照样分析。
+
+**为什么这个仓库 100% JavaScript？**
+GitHub 的语言统计只算代码文件，Markdown 不计入。我们只有一个 13 KB 的 `probe.mjs`，所以是 100% JavaScript——不是因为 skill 都是 JS 写的。
 
 ## 目录
 
@@ -88,7 +125,7 @@ dossier stablyai/orca
 dossier/
   SKILL.md                    主逻辑：步骤、硬规则、自检
   references/scoring.md       五维判断的阈值
-  references/report-format.md 报告用什么块、怎么写不废话
+  references/report-format.md 报告用哪些块、怎么写不废话
   scripts/probe.mjs           取数脚本，零依赖
 ```
 
