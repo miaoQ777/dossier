@@ -16,6 +16,7 @@
 
 - `SECURITY.md` 说「不读环境变量里的 token」，与 `probe.mjs` 实际读 `GITHUB_TOKEN` 的行为矛盾，已改成如实描述
 - `CHANGELOG` 里指向 v1.0.0 与 v1.4.0 的 compare 链接断链，补打这两个 tag
+- `deploy.ps1` 的部署清单补上 `probe.test.mjs`，并恢复文件的 UTF-8 BOM（丢了 BOM 会让 Windows PowerShell 5.1 解析失败）
 
 ### 文档
 
