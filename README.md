@@ -169,7 +169,13 @@ dossier/
   scripts/rubric.mjs           阈值与规则（唯一真源）
   scripts/rubric.test.mjs      边界自测，node --test 跑
   deploy.ps1                   部署到 ~/.dsh/skills/dossier 并校验哈希
+  CHANGELOG.md                 每个版本改了什么
+  CONTRIBUTING.md              改之前先看这个
 ```
+
+## 版本
+
+版本号遵循语义化版本。改了什么、为什么改，写在这里：[CHANGELOG.md](CHANGELOG.md)。
 
 ## License
 

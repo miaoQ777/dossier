@@ -1,0 +1,54 @@
+# 变更日志
+
+本文件记录 dossier 的显著变化。版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
+
+## [1.5.1] - 2026-12-05
+
+### 文档
+
+- 两处命令旁标明 `<skill_dir>` 指的是 SKILL.md 所在目录，装到自定义目录也不会调错脚本
+- 注明 `clone` 需要代理、日常取数只连 `api.github.com`
+- README 补上「语言条为什么停在 13027」的实测证据
+
+## [1.5.0] - 2026-12-05
+
+### 新增
+
+- probe 输出 `headSha` / `headShaShort`，报告抬头可以写清「看的是哪一版代码」
+- 报告抬头增加「代码版本」一格：有正式版抄 tag，没有抄 `head <sha>`
+- CI：push 与 PR 自动跑 32 条规则边界测试
+
+### 修复
+
+- 非 404 的失败（限流、超时、网络）不再被当成「仓库不存在」，新增 `unavailable` 状态
+- CalVer（如 `2026.11.3`）不再被误判为正式版本，成熟度不再虚高
+- `scopes` 改为按数据块粒度报告（search / commits / releases / tags / issues / readme / contents / repo）
+- Issue 采样排除 Pull Request，`per_page` 提到 100
+- `search` 过滤 fork 与归档仓库，同名结果置顶，并返回被过滤的数量
+
+### 变更
+
+- SUM-01 收紧为「已知维度少于 3 即证据不足」，不再容忍只剩两维还给结论
+- 删除 SUM-06 死分支
+- `RULE_IDS` 补全，并加测试防止规则漏登记
+
+## [1.4.0] - 2026-12-05
+
+### 新增
+
+- `scripts/rubric.mjs`：阈值唯一真源、五维规则基线、结论矩阵
+- probe 输出分为 `facts` / `derived` / `verdicts` / `status` 四块，模型不再自己算数
+- 32 条边界测试（`node --test`）
+
+### 修复
+
+- `normalizeRepo` 支持整条链接与深链接，拒绝含空格与非 GitHub 主机
+- 所有成功路径退出码为 0，失败才非 0
+
+## [1.0.0] - 2026-11-15
+
+首个版本：`SKILL.md`、`scripts/probe.mjs`、`references/report-format.md`、`references/scoring.md`。
+
+[1.5.1]: https://github.com/miaoQ777/dossier/compare/v1.5.0...v1.5.1
+[1.5.0]: https://github.com/miaoQ777/dossier/compare/v1.4.0...v1.5.0
+[1.4.0]: https://github.com/miaoQ777/dossier/compare/v1.0.0...v1.4.0

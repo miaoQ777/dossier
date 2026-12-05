@@ -1,0 +1,50 @@
+name: 报告出错了
+description: 数据不对、结论离谱、或者它把东西认错了
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        麻烦尽量贴**原始输出**，不要转述。`probe.mjs` 的 JSON 片段比描述有用得多。
+
+  - type: textarea
+    id: what
+    attributes:
+      label: 它做了什么
+      description: 一句话说清楚，比如「把 npm 包名当成 GitHub 仓库去搜了」
+    validations:
+      required: true
+
+  - type: input
+    id: target
+    attributes:
+      label: 你给它的项目
+      description: 仓库链接、包名，或你原话
+      placeholder: https://github.com/owner/repo
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 你期望的结果
+    validations:
+      required: false
+
+  - type: textarea
+    id: probe
+    attributes:
+      label: probe 输出片段
+      description: 跑 `node scripts/probe.mjs deep --github owner/repo` 后相关的几行
+      render: json
+    validations:
+      required: false
+
+  - type: input
+    id: env
+    attributes:
+      label: 环境
+      placeholder: Windows 11 / Node 22 / DeepSeek Harness 1.x
+    validations:
+      required: true

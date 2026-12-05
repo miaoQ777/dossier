@@ -19,7 +19,7 @@
 
 import { derive, verdicts } from './rubric.mjs';
 
-const VERSION = '1.5.0';
+const VERSION = '1.5.1';
 const UA = `dossier-probe/${VERSION}`;
 const TIMEOUT_MS = 20000;
 
