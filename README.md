@@ -37,6 +37,8 @@ Git 不会展开 `~`，Windows 的 PowerShell 也不会。所以在 Windows 上�
 
 要求 Node 18+。零依赖，`probe.mjs` 只用 Node 内置的 `fetch`。放进去就生效，不用重启。
 
+> **网络**：`clone` 和 `push` 走 `github.com`，在受限网络里需要代理。但它自己干活只连 `api.github.com`，这个域通常直连就通——所以装完之后，日常用不着代理。
+
 ### 改了代码之后怎么重新部署
 
 仓库里放着源，`~/.dsh/skills/dossier` 是运行副本。两边不同步就会出现「测试过了但 skill 还是老行为」——这种问题查起来很费时间，所以别手抄：
