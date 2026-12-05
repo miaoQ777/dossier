@@ -36,6 +36,18 @@ Git 不会展开 `~`，Windows 的 PowerShell 也不会。所以在 Windows 上�
 
 要求 Node 18+。零依赖，`probe.mjs` 只用 Node 内置的 `fetch`。放进去就生效，不用重启。
 
+### 改了代码之后怎么重新部署
+
+仓库里放着源，`~/.dsh/skills/dossier` 是运行副本。两边不同步就会出现「测试过了但 skill 还是老行为」——这种问题查起来很费时间，所以别手抄：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\deploy.ps1
+```
+
+它只复制运行期需要的 6 个文件，复制完逐文件比对哈希，不一致就报错退出。不碰 `~/.dsh` 里的其他任何东西。
+
+> 这个脚本存成 UTF-8 **带 BOM**。Windows PowerShell 5.1 会把不带 BOM 的脚本按 ANSI 读，中文注释会吃掉半个引号，报「Missing closing '}'」——报错位置和真正的原因完全对不上。用 PowerShell 7（`pwsh`）则没有这个问题。
+
 ## 用
 
 直接说名字：
@@ -90,7 +102,11 @@ dossier stablyai/orca
 
 **② 判断规则是写死的，不是感觉出来的**
 
-五维（活跃度 / 成熟度 / 采用度 / 可维护性 / 上手成本）每一维都有阈值和边界自测。证据分 A/B/C/D 四级，没核验的必须标 C。三条措辞禁令，专门防「看着像结论、其实没证据」的话：
+五维（活跃度 / 成熟度 / 采用度 / 可维护性 / 上手成本）的阈值全部集中在 `scripts/rubric.mjs` 的 `T` 里，`references/scoring.md` 只解释为什么这么定，不重复数字——两处各写一份，早晚会打架。
+
+`probe.mjs` 直接输出五维的机器基线，每维带规则号（`ACT-02`、`MAT-06`…）。模型可以推翻基线，但必须给三样东西：被推翻的规则号、具体反证（字段名或原文位置）、这条反证为什么改变判断。没有具体反证就照基线写。
+
+证据分 A/B/C/D 四级，没核验的必须标 C。三条措辞禁令，专门防「看着像结论、其实没证据」的话：
 
 - 作者集中度 **不等于** 团队规模，只能说「最近 100 条提交里前 3 名占 69%」
 - `comments` 覆盖比例 **固定叫**「Issue 评论覆盖率」，不许叫「维护者响应率」
@@ -136,10 +152,13 @@ GitHub 的语言统计只算代码文件，Markdown 不计入。我们只有一�
 
 ```
 dossier/
-  SKILL.md                    主逻辑：步骤、硬规则、自检
-  references/scoring.md       五维判断的阈值
-  references/report-format.md 报告用哪些块、怎么写不废话
-  scripts/probe.mjs           取数脚本，零依赖
+  SKILL.md                     主逻辑：步骤、硬规则、自检
+  references/scoring.md        五维怎么读、什么情况能推翻机器基线
+  references/report-format.md  报告用哪些块、怎么写不废话
+  scripts/probe.mjs            取数 + 出基线，零依赖
+  scripts/rubric.mjs           阈值与规则（唯一真源）
+  scripts/rubric.test.mjs      边界自测，node --test 跑
+  deploy.ps1                   部署到 ~/.dsh/skills/dossier 并校验哈希
 ```
 
 ## License
