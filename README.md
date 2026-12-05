@@ -7,6 +7,7 @@
 [![License](https://img.shields.io/badge/license-MIT-3da639?style=flat)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%E2%89%A518-3c873a?style=flat)](https://nodejs.org)
 [![Agent Skill](https://img.shields.io/badge/agent-skill-6e40c9?style=flat)](#)
+[![test](https://github.com/miaoQ777/dossier/actions/workflows/test.yml/badge.svg)](https://github.com/miaoQ777/dossier/actions/workflows/test.yml)
 
 不是排行榜，不是「本周热门」。
 

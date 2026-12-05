@@ -182,3 +182,70 @@ test('阈值集中在 T，文档里不再重复数字', () => {
   assert.equal(T.idleWeakDays, 45);
   assert.equal(T.weeklyStrong, 50000);
 });
+
+// 以下三条对应真实返工：CalVer 被当成主版本号、缺两维仍给结论、SUM-06 是死分支。
+
+test('成熟度：CalVer（2026.11.3）不判强，按版本号无法解析处理', () => {
+  const v = run({ ageDays: 800, latestStableRelease: { tag: '2026.11.3', publishedAt: daysAgo(5) } });
+  assert.notEqual(v.maturity.baseline, '强');
+  assert.equal(v.maturity.baseline, '中');
+  assert.equal(v.maturity.ruleId, 'MAT-02');
+  assert.match(v.maturity.limitations.join(''), /无法解析/);
+});
+
+test('成熟度：带 v 前缀的 CalVer 与年份边界的版本号同样不判强', () => {
+  for (const tag of ['v2026.11.3', '2024.1.0', '1900.1.0', '2100.12.1']) {
+    const v = run({ ageDays: 800, latestStableRelease: { tag, publishedAt: daysAgo(5) } });
+    assert.notEqual(v.maturity.baseline, '强', `${tag} 不该判强`);
+  }
+});
+
+test('成熟度：真正的语义版本号仍然能判强（别把好事一起改掉）', () => {
+  const v = run({ ageDays: 800, latestStableRelease: { tag: 'v2.3.1', publishedAt: daysAgo(5) } });
+  assert.equal(v.maturity.baseline, '强');
+  assert.equal(v.maturity.ruleId, 'MAT-01');
+});
+
+test('conclude：四维缺两维判证据不足，不给「谨慎可用」', () => {
+  const v = {
+    activity: { baseline: '无法判定' },
+    maturity: { baseline: '无法判定' },
+    adoption: { baseline: '弱' },
+    maintainability: { baseline: '中' },
+  };
+  assert.equal(conclude(v).rule, 'SUM-01');
+});
+
+test('conclude：四维缺一维仍可给结论（不是只要缺就打回）', () => {
+  const v = {
+    activity: { baseline: '强' },
+    maturity: { baseline: '无法判定' },
+    adoption: { baseline: '中' },
+    maintainability: { baseline: '中' },
+  };
+  assert.notEqual(conclude(v).rule, 'SUM-01');
+});
+
+test('SUM-06 已删除：effort 恒为「无法判定」，原条件永不成立', () => {
+  assert.ok(!RULE_IDS.includes('SUM-06'));
+  const v = { activity: { baseline: '中' }, maturity: { baseline: '中' }, adoption: { baseline: '弱' }, maintainability: { baseline: '中' }, effort: { baseline: '弱' } };
+  assert.notEqual(conclude(v).rule, 'SUM-06');
+});
+
+test('every ruleId emitted by verdicts is in RULE_IDS', () => {
+  const samples = [
+    {},
+    { archived: true },
+    { commits30d: undefined },
+    { recentAuthors: undefined },
+    { licenseSpdx: null, licenseRaw: null },
+    { commits30d: 0, idleDays: 100 },
+  ];
+  for (const s of samples) {
+    const v = run(s);
+    for (const k of ['activity', 'maturity', 'adoption', 'maintainability', 'effort']) {
+      assert.ok(RULE_IDS.includes(v[k].ruleId), `${k} 的 ${v[k].ruleId} 不在 RULE_IDS 里`);
+    }
+    assert.ok(RULE_IDS.includes(v.overall.rule), `overall 的 ${v.overall.rule} 不在 RULE_IDS 里`);
+  }
+});

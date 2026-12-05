@@ -19,7 +19,7 @@
 
 import { derive, verdicts } from './rubric.mjs';
 
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 const UA = `dossier-probe/${VERSION}`;
 const TIMEOUT_MS = 20000;
 
@@ -72,12 +72,31 @@ function trackRate(res, scope) {
   }
 }
 
+// scopes 要能说清「缺的是哪一块」。按接口分，不按服务商分：
+// 之前所有 GitHub 失败都记成 'github'，模型只知道「GitHub 那块缺了」，
+// 但 SKILL.md 要求它写出具体缺哪块，于是只能去读 errors[] 的文本猜。
+function blockScope(path) {
+  if (/^\/search\//.test(path)) return 'search';
+  if (/\/commits(\?|$)/.test(path)) return 'commits';
+  if (/\/releases(\?|$)/.test(path)) return 'releases';
+  if (/\/tags(\?|$)/.test(path)) return 'tags';
+  if (/\/issues(\?|$)/.test(path)) return 'issues';
+  if (/\/readme(\?|$)/.test(path)) return 'readme';
+  if (/\/contents\//.test(path)) return 'contents';
+  return 'repo';
+}
+
+// 记录每个接口的失败状态码：404 和 403 的含义完全不同，
+// 但 gh() 对两者都返回 null，调用方分不出来。
+const ghStatus = new Map();
+
 async function gh(path) {
   const res = await http(`https://api.github.com${path}`, ghHeaders());
   trackRate(res, 'github');
   if (!res.ok) {
+    ghStatus.set(path, res.status);
     const hint = res.status === 403 || res.status === 429 ? 'rate limited or forbidden' : res.body && res.body.message ? res.body.message : `HTTP ${res.status}`;
-    note('github', `${path} -> ${hint}`);
+    note(blockScope(path), `${path} -> ${hint}`);
     return null;
   }
   return res.body;
@@ -221,8 +240,22 @@ async function pypiInfo(pkg) {
 }
 
 async function deepGithub(fullName) {
-  const repo = await gh(`/repos/${fullName}`);
+  const repoPath = `/repos/${fullName}`;
+  const repo = await gh(repoPath);
   if (!repo) {
+    const st = ghStatus.get(repoPath);
+    // 403/429/网络失败不是「不存在」。把限流说成「仓库访问不到」，
+    // 是拿基础设施故障冒充事实，比直接报错更糟。
+    if (st !== 404) {
+      return {
+        fullName,
+        publiclyAccessible: null,
+        existence: 'unknown',
+        status: 'unavailable',
+        httpStatus: st || 0,
+        note: '仓库元数据接口失败（限流或网络），这次没有取到任何仓库数据；不要据此判断仓库是否存在',
+      };
+    }
     // 404 不等于"不存在"：GitHub 对未授权的私有仓库同样返回 404，
     // 故意不区分，避免泄漏私有仓库是否存在。所以这里只能说"没能公开访问到"。
     return {
@@ -265,6 +298,11 @@ async function deepGithub(fullName) {
     const d90 = Date.now() - 90 * 86400000;
     out.commitSample = dates.length;
     out.lastCommitAt = dates[0] || null;
+    // 档案要能追溯：报告里写不出「对应哪一版代码」，三个月后这份档案就失去意义。
+    // commits 本来就取了，只是以前没暴露。
+    out.headSha = commits[0] && commits[0].sha ? commits[0].sha : null;
+    out.headShaShort = out.headSha ? out.headSha.slice(0, 7) : null;
+    out.headShaNote = '采样时默认分支的最新提交，用于把报告钉到具体一版代码';
     out.commits30d = dates.filter((d) => Date.parse(d) >= d30).length;
     out.commits90d = dates.filter((d) => Date.parse(d) >= d90).length;
 
@@ -315,7 +353,9 @@ async function deepGithub(fullName) {
     }
   }
 
-  const issues = await gh(`/repos/${fullName}/issues?state=open&sort=created&direction=desc&per_page=30`);
+  // per_page=100 不是 30：/issues 返回的列表里混着 pull request，
+  // 30 条里若大半是 PR，过滤完可能只剩一两条，「最近 30 天新 issue 数」会被严重低估。
+  const issues = await gh(`/repos/${fullName}/issues?state=open&sort=created&direction=desc&per_page=100`);
   if (Array.isArray(issues)) {
     const realIssues = issues.filter((i) => !i.pull_request);
     out.issueSampleSize = realIssues.length;
@@ -370,9 +410,27 @@ async function main() {
     }
     result.query = query;
     const limit = Number(flags.limit) || 10;
-    const data = await gh(`/search/repositories?q=${encodeURIComponent(query)}+in:name&sort=stars&order=desc&per_page=${limit}`);
-    result.results = data && Array.isArray(data.items) ? data.items.map(summarizeRepo) : [];
+    // 多取几页，给下面的过滤留余量：fork 与 archived 会被剔掉。
+    const perPage = Math.min(100, Math.max(limit * 3, 30));
+    const data = await gh(`/search/repositories?q=${encodeURIComponent(query)}+in:name&sort=stars&order=desc&per_page=${perPage}`);
+    const items = data && Array.isArray(data.items) ? data.items : [];
+    const q = query.trim().toLowerCase();
+    // fork 和归档仓库不该出现在候选里：fork 会把真仓库的星数复制一份，
+    // 归档仓库排进「值得看」是直接误导。
+    const kept = items.filter((r) => !r.fork && !r.archived);
+    const dropped = { forks: items.filter((r) => r.fork).length, archived: items.filter((r) => r.archived).length };
+    result.results = kept
+      .map((r) => ({
+        ...summarizeRepo(r),
+        // 撞名靠这个字段拆：搜 "orca" 时，名字正好叫 orca 的和 orca-xxx 的优先级不同
+        exactNameMatch:
+          String(r.name || '').toLowerCase() === q || String(r.full_name || '').toLowerCase() === q,
+      }))
+      .sort((x, y) => Number(y.exactNameMatch) - Number(x.exactNameMatch) || y.stars - x.stars)
+      .slice(0, limit);
+    result.droppedFromResults = dropped;
     if (data && typeof data.total_count === 'number') result.totalCount = data.total_count;
+    result.totalCountNote = 'total_count 是全站匹配该查询的仓库总数，不是这里返回的条数';
   } else if (mode === 'deep') {
     result.facts = {};
     if (flags.github) {
@@ -408,6 +466,9 @@ async function main() {
     const facts = result.facts || {};
     if (facts.github && facts.github.status === 'not_found_or_inaccessible') {
       result.status = 'not_found_or_inaccessible';
+    } else if (facts.github && facts.github.status === 'unavailable') {
+      // 一个字段都没取到，和「取到一部分」不是一回事，别混成 partial
+      result.status = 'unavailable';
     } else if (errors.length) {
       result.status = 'partial';
     } else {

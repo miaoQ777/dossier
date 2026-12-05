@@ -38,12 +38,19 @@ const band = (n, strong, medium) => {
   return '弱';
 };
 
-/** 版本号能不能当版本语义用：1.2.3 可以，nightly / latest / 2026.11.3 不行 */
+/**
+ * 版本号能不能当版本语义用：1.2.3 可以，nightly / latest 不行。
+ * CalVer（2026.11.3）也不行——它的「主版本号」是年份，拿它判 major >= 1
+ * 会得出「成熟度强」，和 scoring.md「日期版本不得判强」直接矛盾。
+ * 所以：四位数字且落在 1900–2100 的一律当日期，返回 null。
+ */
 function parseSemver(tag) {
   if (!tag) return null;
   const m = String(tag).match(/^v?(\d+)\.(\d+)(?:\.(\d+))?/);
   if (!m) return null;
-  return { major: Number(m[1]), minor: Number(m[2]), patch: Number(m[3] || 0), raw: tag };
+  const major = Number(m[1]);
+  if (m[1].length === 4 && major >= 1900 && major <= 2100) return null;
+  return { major, minor: Number(m[2]), patch: Number(m[3] || 0), raw: tag };
 }
 
 /** 中位数。空数组返回 null，不是 0 */
@@ -234,25 +241,35 @@ export function verdicts(facts, derived) {
   return out;
 }
 
-/** scoring.md 的综合结论矩阵；顺序即优先级 */
+/**
+ * scoring.md 的综合结论矩阵；顺序即优先级。
+ *
+ * 两条边界是踩过的：
+ *   1. 四维里缺两维就给「谨慎可用」等于硬判——刚撞上限流的仓库正是这个情况。
+ *      缺一半就只配说「证据不足」。
+ *   2. 上手成本（effort）在代码里恒为「无法判定」（README 难度代码判不了），
+ *      所以它不进矩阵。以前有一条 SUM-06 依赖 effort === '弱'，永远不成立，是死分支。
+ */
 export function conclude(v) {
   const dim = (k) => (v[k] ? v[k].baseline : '无法判定');
-  const a = dim('activity'), m = dim('maturity'), ad = dim('adoption'), mt = dim('maintainability'), e = dim('effort');
-  const unknowns = ['activity', 'maturity', 'adoption', 'maintainability'].filter((k) => dim(k) === '无法判定').length;
+  const a = dim('activity'), m = dim('maturity'), ad = dim('adoption'), mt = dim('maintainability');
+  const known = ['activity', 'maturity', 'adoption', 'maintainability'].filter((k) => dim(k) !== '无法判定').length;
 
-  if (unknowns >= 3) return { conclusion: '证据不足，暂不建议', rule: 'SUM-01' };
+  if (known < 3) return { conclusion: '证据不足，暂不建议', rule: 'SUM-01' };
   if (a === '强' && m === '强' && mt === '强') return { conclusion: '可以纳入工具箱', rule: 'SUM-02' };
   if (a === '强' && m === '弱') return { conclusion: '可以试，别放进生产', rule: 'SUM-03' };
   if (ad === '强' && a === '弱') return { conclusion: '能用的存量工具，别指望它修 bug', rule: 'SUM-04' };
   if (mt === '弱') return { conclusion: '公司环境不要用', rule: 'SUM-05' };
-  if (e === '弱' && (ad === '中' || ad === '弱')) return { conclusion: '先别用，等它稳定', rule: 'SUM-06' };
   return { conclusion: '谨慎可用', rule: 'SUM-07' };
 }
 
+// 规则 ID 的完整清单。所有可能被 verdicts()/conclude() 吐出来的号码都必须登记在这里，
+// 否则报告里写「命中 EFF-00」时读者无处可查——测试里有一条专门盯这个。
 export const RULE_IDS = [
-  'ACT-01', 'ACT-02', 'ACT-03', 'ACT-04', 'ACT-05',
-  'MAT-01', 'MAT-02', 'MAT-03', 'MAT-04', 'MAT-05', 'MAT-06',
-  'ADO-01', 'ADO-02',
-  'MNT-02', 'MNT-03', 'MNT-04', 'MNT-05',
-  'SUM-01', 'SUM-02', 'SUM-03', 'SUM-04', 'SUM-05', 'SUM-06', 'SUM-07',
+  'ACT-00', 'ACT-01', 'ACT-02', 'ACT-03', 'ACT-04', 'ACT-05',
+  'MAT-00', 'MAT-01', 'MAT-02', 'MAT-03', 'MAT-04', 'MAT-05', 'MAT-06',
+  'ADO-00', 'ADO-01', 'ADO-02',
+  'MNT-00', 'MNT-01', 'MNT-02', 'MNT-03', 'MNT-04', 'MNT-05',
+  'EFF-00',
+  'SUM-01', 'SUM-02', 'SUM-03', 'SUM-04', 'SUM-05', 'SUM-07',
 ];

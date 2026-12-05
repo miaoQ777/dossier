@@ -100,11 +100,9 @@ node <skill_dir>/scripts/probe.mjs deep --github owner/repo [--npm 包名] [--py
 - `facts` — 官方接口的原始事实，唯一的事实来源
 - `derived` — 算术派生（占比、间隔、年龄），**不许自己重算**
 - `verdicts` — 五维机器基线，每维带 `ruleId` 与 `inputs`
-- `status` — `complete` / `partial` / `not_found_or_inaccessible`
+- `status` — `complete` / `partial` / `unavailable` / `not_found_or_inaccessible`
 
 `status` 不是 `complete` 就进「失败与降级」，并在报告末尾的「数据说明」写明缺了哪一块。
-
-返回里 `degraded: true`（或退出码 3）表示这次**数据不全**，`degradedScopes` 会列出没取到的部分。这种情况按「失败与降级」处理，并且在报告的「数据说明」里写明缺了哪一块——不许当作完整数据分析。
 
 需要 README 原文时，**先看 `readmeHeadings`**：标题结构已经在 probe 输出里，用它决定要抄哪几节（安装、用法、示例、常见问题），再取正文。不要把整篇 README 拉进上下文再找。
 
@@ -229,11 +227,12 @@ mkdir -p .dossier/archive
 
 按顺序试，每一步都记进报告末尾的「数据说明」：
 
-1. `status` 是 `partial` → 按 `scopes` 指出缺了哪一块，其余部分照常写
-2. `status` 是 `not_found_or_inaccessible` → 说「没能公开访问到这个仓库（不存在、私有、或没有权限，三者无法区分）」，**不许断言它不存在**
-3. 有 `web_fetch` 工具 → 抓 `https://github.com/<owner>/<repo>` 补页面信息
-4. 有 `browser-skill` 且已连接 → 打开页面读（这条不一定可用，不可用就跳过，不要反复重试）
-5. 都失败 → 只输出已拿到的字段，其余标「未获取」，开头写「本次数据不完整，结论仅供参考」
+1. `status` 是 `partial` → 按 `scopes` 指出缺了哪一块，其余部分照常写。`scopes` 按块给、不按服务商给：`commits` / `releases` / `tags` / `issues` / `readme` / `contents` / `repo` / `search`，看到一个说一个
+2. `status` 是 `unavailable` → 仓库元数据接口本身失败了（限流或断网），这次**一个字段都没取到**。说「接口不可用，这次没有数据」，去第 4 条补救；**不许**说成仓库访问不到、更不许说不存在
+3. `status` 是 `not_found_or_inaccessible` → 说「没能公开访问到这个仓库（不存在、私有、或没有权限，三者无法区分）」，**不许断言它不存在**
+4. 有 `web_fetch` 工具 → 抓 `https://github.com/<owner>/<repo>` 补页面信息
+5. 有 `browser-skill` 且已连接 → 打开页面读（这条不一定可用，不可用就跳过，不要反复重试）
+6. 都失败 → 只输出已拿到的字段，其余标「未获取」，开头写「本次数据不完整，结论仅供参考」
 
 **任何情况下都不许因为取不到就编。** 一份写着「未获取」的真档案，比一份填满数字的假档案有价值。
 

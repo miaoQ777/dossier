@@ -35,12 +35,14 @@
 # 开头
 
 ```text
-> owner/repo · 分析时间 {YYYY-MM-DD HH:mm} · 数据源 {…} · 证据等级 {A|B|C|D}
+> owner/repo · 分析时间 {YYYY-MM-DD HH:mm} · 数据源 {…} · 证据等级 {A|B|C|D} · 代码 {版本}
 
 **{一句话：给谁解决什么，不超过 40 字}**
 ```
 
 **时间只许抄，不许打。** 必须抄 probe 输出的 `generatedAt`（ISO UTC）换算本地时区。写出来的时间晚于当前时钟，就等于编造。
+
+**「代码 {版本}」这一格是给三个月后的你留的。** 抄 `latestStableRelease.tag`；没有正式版就抄 `head {facts.github.headShaShort}`；两者都取不到才写「未获取」。只写日期不写版本，这份档案就对不上任何一版代码——「可追溯」就成了形容词。
 
 ---
 
