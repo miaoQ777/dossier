@@ -20,7 +20,7 @@
 import { derive, verdicts } from './rubric.mjs';
 import { pathToFileURL } from 'node:url';
 
-const VERSION = '1.6.0';
+const VERSION = '1.6.1';
 const UA = `dossier-probe/${VERSION}`;
 const TIMEOUT_MS = 20000;
 
