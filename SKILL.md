@@ -73,6 +73,7 @@ whenToUse: 用于项目层面的决策——选型、采用、生产可用性、
 ## 第 1 步：消歧
 
 ```bash
+# <skill_dir> = 本 SKILL.md 所在的目录
 node <skill_dir>/scripts/probe.mjs search "<名字>"
 ```
 
@@ -90,6 +91,7 @@ node <skill_dir>/scripts/probe.mjs search "<名字>"
 ## 第 2 步：取数
 
 ```bash
+# <skill_dir> 同上
 node <skill_dir>/scripts/probe.mjs deep --github owner/repo [--npm 包名] [--pypi 包名]
 ```
 
