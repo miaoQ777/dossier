@@ -17,7 +17,9 @@
  * If a number is not in this output, the report says 「未获取」 — it never estimates.
  */
 
-const VERSION = '1.3.0';
+import { derive, verdicts } from './rubric.mjs';
+
+const VERSION = '1.4.0';
 const UA = `dossier-probe/${VERSION}`;
 const TIMEOUT_MS = 20000;
 
@@ -90,17 +92,44 @@ function daysSince(iso) {
 
 // 调用方（模型）经常把整条链接塞进 --github。这里统一收拾成 owner/repo，
 // 收不成就直接拒绝——宁可报错，也不要拿一个拼错的路径去请求接口。
+//
+// 两条边界（都是真踩过的）：
+//   1. 完整 URL 允许带深链接，剥到前两段：\tree\main、\blob\main\README.md 都要能收。
+//   2. 裸 owner/repo 必须刚好两段。`owner/repo/tree/main` 不是链接也不是合法仓库名，直接拒。
+// 另外：不做内部空白清洗。`stablyai / orca` 带空格，洗掉就变成"我替你造了一个合法输入"。
 function normalizeRepo(input) {
-  let s = String(input == null ? '' : input).trim();
-  if (!s) return null;
-  s = s.replace(/^https?:\/\/(www\.)?github\.com\//i, '');
-  s = s.replace(/^git@github\.com:/i, '');
-  s = s.replace(/[?#].*$/, '');
-  s = s.replace(/\/+$/, '');
-  s = s.replace(/\.git$/i, '');
-  s = s.replace(/\s+/g, '');
-  const m = s.match(/^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/);
-  return m ? `${m[1]}/${m[2]}` : null;
+  const raw = String(input == null ? '' : input).trim();
+  if (!raw) return null;
+  if (/\s/.test(raw)) return null;
+
+  let parts = null;
+
+  const ssh = raw.match(/^git@github\.com:([^?#]+)$/i);
+  if (ssh) {
+    parts = ssh[1].replace(/\/+$/, '').replace(/\.git$/i, '').split('/');
+    if (parts.length !== 2) return null;
+  } else if (/^https?:\/\//i.test(raw) || /^(www\.)?github\.com\//i.test(raw)) {
+    let url;
+    try {
+      url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+    } catch {
+      return null;
+    }
+    const host = url.hostname.toLowerCase();
+    if (host !== 'github.com' && host !== 'www.github.com') return null;
+    parts = url.pathname.split('/').filter(Boolean).slice(0, 2);
+  } else {
+    parts = raw.replace(/\.git$/i, '').split('/');
+    if (parts.length !== 2) return null;
+  }
+
+  if (!parts || parts.length !== 2) return null;
+  // URL 分支里 .git 是路径的一部分，不会被上面的 replace 碰到
+  parts[1] = String(parts[1]).replace(/\.git$/i, '');
+  const [owner, repo] = parts;
+  const valid = /^[A-Za-z0-9_.-]+$/;
+  if (!valid.test(owner) || !valid.test(repo)) return null;
+  return `${owner}/${repo}`;
 }
 
 function summarizeRepo(repo) {
@@ -184,12 +213,26 @@ async function pypiInfo(pkg) {
     firstReleaseAt: firstUpload,
     lastReleaseAt: lastUpload,
     url: info.project_url || `https://pypi.org/project/${pkg}/`,
+    // PyPI 的 JSON API 不提供下载量：老的 info.downloads 字段已废弃、恒为 -1，
+    // 真正的下载统计在 BigQuery 里。这里显式写 not_available，
+    // 免得下游把"取不到"填成 0 —— 0 是事实，取不到是另一回事。
+    weeklyDownloads: { status: 'not_available', value: null },
   };
 }
 
 async function deepGithub(fullName) {
   const repo = await gh(`/repos/${fullName}`);
-  if (!repo) return { fullName, exists: false };
+  if (!repo) {
+    // 404 不等于"不存在"：GitHub 对未授权的私有仓库同样返回 404，
+    // 故意不区分，避免泄漏私有仓库是否存在。所以这里只能说"没能公开访问到"。
+    return {
+      fullName,
+      publiclyAccessible: false,
+      existence: 'unknown',
+      status: 'not_found_or_inaccessible',
+      note: '未鉴权的公开接口无法区分「不存在」与「私有/无权限」，不要据此断言仓库不存在',
+    };
+  }
 
   const out = summarizeRepo(repo);
 
@@ -258,6 +301,8 @@ async function deepGithub(fullName) {
     out.latestStableRelease = stable.length ? pick(stable[0]) : null;
     out.latestReleaseRecord = releases.length ? pick(releases[0]) : null;
     out.latestRelease = out.latestStableRelease; // 兼容旧字段：只指正式版
+    // 发布节奏要算间隔，只留正式版的时间戳；预发布会把间隔算歪
+    out.releaseDates = stable.map((r) => r.published_at).filter(Boolean).slice(0, 30);
     const pre = releases.find((r) => r.prerelease);
     if (pre) out.latestPrerelease = pick(pre);
     if (releases.length && (out.latestReleaseRecord || {}).tag !== (out.latestStableRelease || {}).tag) {
@@ -289,7 +334,10 @@ async function deepGithub(fullName) {
     // 必须在切片之前数：recentOpenIssues 只保留最新 8 条，拿它来数 30 天，
     // 会把「30 条全新 issue」的仓库报成 8。
     const d30 = Date.now() - 30 * 86400000;
-    out.openIssuesLast30d = realIssues.filter((i) => Date.parse(i.created_at) >= d30).length;
+    // 名字里的 open 和 Last30d 各有两种读法，所以写死口径：创建时间在最近 30 天、且当前仍 open 的 issue 数。
+    out.issuesCreatedLast30d = realIssues.filter((i) => Date.parse(i.created_at) >= d30).length;
+    out.issuesCreatedLast30dNote = '口径=创建于最近 30 天且当前 open；不等于"最近有人讨论的 issue 数"';
+    out.issueCreatedAt = realIssues.map((i) => i.created_at);
     out.issueSampleNote = `最新 ${out.issueSampleSize} 条 open issue（按创建时间倒序），不是全部 issue`;
   }
 
@@ -309,7 +357,10 @@ async function main() {
     }
   }
 
-  const result = { tool: 'dossier-probe', version: VERSION, mode, generatedAt: new Date().toISOString() };
+  // observedAt 是这次采集的"现在"。derive() 只用它当时间基准，
+  // 不再读系统时钟——否则同一份 facts 隔一天跑出来的派生值不一样。
+  const observedAt = new Date().toISOString();
+  const result = { tool: 'dossier-probe', version: VERSION, mode, generatedAt: observedAt };
 
   if (mode === 'search') {
     const query = positional.join(' ').trim();
@@ -323,17 +374,19 @@ async function main() {
     result.results = data && Array.isArray(data.items) ? data.items.map(summarizeRepo) : [];
     if (data && typeof data.total_count === 'number') result.totalCount = data.total_count;
   } else if (mode === 'deep') {
-    result.targets = {};
+    result.facts = {};
     if (flags.github) {
       const repoId = normalizeRepo(flags.github);
       if (!repoId) {
-        console.error(`--github 需要 owner/repo 或 https://github.com/owner/repo，收到：${flags.github}`);
+        console.error(
+          `Invalid GitHub repository identifier.\n\nReceived: ${flags.github}\nExpected:\n  owner/repo\n  https://github.com/owner/repo`
+        );
         process.exit(2);
       }
-      result.targets.github = await deepGithub(repoId);
+      result.facts.github = await deepGithub(repoId);
     }
-    if (flags.npm) result.targets.npm = await npmInfo(String(flags.npm));
-    if (flags.pypi) result.targets.pypi = await pypiInfo(String(flags.pypi));
+    if (flags.npm) result.facts.npm = await npmInfo(String(flags.npm));
+    if (flags.pypi) result.facts.pypi = await pypiInfo(String(flags.pypi));
     if (!flags.github && !flags.npm && !flags.pypi) {
       console.error('usage: probe.mjs deep --github owner/repo [--npm pkg] [--pypi pkg]');
       process.exit(2);
@@ -343,14 +396,31 @@ async function main() {
     process.exit(2);
   }
 
+  result.observedAt = observedAt;
   result.rateLimit = rateLimit;
   result.errors = errors;
-  // degraded 是给调用方的刹车：有错误就说明这次数据不全，报告必须写明缺了哪一块。
-  // 退出码 3 = 有输出但不完整；0 = 完整；1 = 没跑起来；2 = 用法错误。
-  result.degraded = errors.length > 0;
-  result.degradedScopes = [...new Set(errors.map((e) => e.scope))];
+  result.scopes = [...new Set(errors.map((e) => e.scope))];
+
+  // 退出码只回答"程序跑没跑起来"，不回答"数据全不全"。
+  // 之前用 exit 3 表示"有输出但不完整"，模型会把它读成失败并重试——
+  // 完整性改用 status 字段表达，业务状态和进程状态分开。
+  if (mode === 'deep') {
+    const facts = result.facts || {};
+    if (facts.github && facts.github.status === 'not_found_or_inaccessible') {
+      result.status = 'not_found_or_inaccessible';
+    } else if (errors.length) {
+      result.status = 'partial';
+    } else {
+      result.status = 'complete';
+    }
+    result.derived = derive(facts, observedAt);
+    result.verdicts = verdicts(facts, result.derived);
+  } else {
+    result.status = errors.length ? 'partial' : 'complete';
+  }
+
   process.stdout.write(JSON.stringify(result, null, 2) + '\n');
-  process.exitCode = result.degraded ? 3 : 0;
+  process.exitCode = 0;
 }
 
 main().catch((err) => {
