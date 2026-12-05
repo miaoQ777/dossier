@@ -3,7 +3,8 @@
 ## 这个 skill 会碰什么
 
 - 只读调用公开接口：`api.github.com`、`registry.npmjs.org`、`pypi.org`
-- 不写任何凭据，不读环境变量里的 token，不需要登录
+- 可选读取环境变量 `GITHUB_TOKEN`：**只在设置了它的时候**，把它放进 `Authorization` 头发给 `api.github.com`，用来把速率上限从 60 次/小时提到 5000 次/小时。除此之外不读任何环境变量，不读 `.env`、不读配置文件、不需要登录
+- 不写任何凭据，不落盘 token，不回传分析内容给任何第三方
 - 产物只写在工作区的 `.dossier/` 目录里
 - `probe.mjs` 零依赖，只用 Node 内置的 `fetch`
 

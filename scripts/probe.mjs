@@ -18,8 +18,9 @@
  */
 
 import { derive, verdicts } from './rubric.mjs';
+import { pathToFileURL } from 'node:url';
 
-const VERSION = '1.5.1';
+const VERSION = '1.5.2';
 const UA = `dossier-probe/${VERSION}`;
 const TIMEOUT_MS = 20000;
 
@@ -116,7 +117,7 @@ function daysSince(iso) {
 //   1. 完整 URL 允许带深链接，剥到前两段：\tree\main、\blob\main\README.md 都要能收。
 //   2. 裸 owner/repo 必须刚好两段。`owner/repo/tree/main` 不是链接也不是合法仓库名，直接拒。
 // 另外：不做内部空白清洗。`stablyai / orca` 带空格，洗掉就变成"我替你造了一个合法输入"。
-function normalizeRepo(input) {
+export function normalizeRepo(input) {
   const raw = String(input == null ? '' : input).trim();
   if (!raw) return null;
   if (/\s/.test(raw)) return null;
@@ -174,6 +175,27 @@ function summarizeRepo(repo) {
     homepage: repo.homepage || null,
     defaultBranch: repo.default_branch,
   };
+}
+
+// fork 会把真仓库的星数复制一份，归档仓库排进「值得看」是直接误导，
+// 所以候选列表先剔掉这两类；撞名的优先级交给 exactNameMatch。
+export function pickCandidates(items, query, limit) {
+  const list = Array.isArray(items) ? items : [];
+  const q = String(query == null ? '' : query).trim().toLowerCase();
+  const dropped = {
+    forks: list.filter((r) => r.fork).length,
+    archived: list.filter((r) => r.archived).length,
+  };
+  const results = list
+    .filter((r) => !r.fork && !r.archived)
+    .map((r) => ({
+      ...summarizeRepo(r),
+      exactNameMatch:
+        String(r.name || '').toLowerCase() === q || String(r.full_name || '').toLowerCase() === q,
+    }))
+    .sort((x, y) => Number(y.exactNameMatch) - Number(x.exactNameMatch) || y.stars - x.stars)
+    .slice(0, limit);
+  return { results, dropped };
 }
 
 async function npmInfo(pkg) {
@@ -414,20 +436,8 @@ async function main() {
     const perPage = Math.min(100, Math.max(limit * 3, 30));
     const data = await gh(`/search/repositories?q=${encodeURIComponent(query)}+in:name&sort=stars&order=desc&per_page=${perPage}`);
     const items = data && Array.isArray(data.items) ? data.items : [];
-    const q = query.trim().toLowerCase();
-    // fork 和归档仓库不该出现在候选里：fork 会把真仓库的星数复制一份，
-    // 归档仓库排进「值得看」是直接误导。
-    const kept = items.filter((r) => !r.fork && !r.archived);
-    const dropped = { forks: items.filter((r) => r.fork).length, archived: items.filter((r) => r.archived).length };
-    result.results = kept
-      .map((r) => ({
-        ...summarizeRepo(r),
-        // 撞名靠这个字段拆：搜 "orca" 时，名字正好叫 orca 的和 orca-xxx 的优先级不同
-        exactNameMatch:
-          String(r.name || '').toLowerCase() === q || String(r.full_name || '').toLowerCase() === q,
-      }))
-      .sort((x, y) => Number(y.exactNameMatch) - Number(x.exactNameMatch) || y.stars - x.stars)
-      .slice(0, limit);
+    const { results, dropped } = pickCandidates(items, query, limit);
+    result.results = results;
     result.droppedFromResults = dropped;
     if (data && typeof data.total_count === 'number') result.totalCount = data.total_count;
     result.totalCountNote = 'total_count 是全站匹配该查询的仓库总数，不是这里返回的条数';
@@ -484,7 +494,13 @@ async function main() {
   process.exitCode = 0;
 }
 
-main().catch((err) => {
-  process.stdout.write(JSON.stringify({ tool: 'dossier-probe', version: VERSION, fatal: String(err && err.message ? err.message : err), errors }, null, 2) + '\n');
-  process.exit(1);
-});
+// 被 import（跑测试）时不要执行 main，只有直接 `node probe.mjs` 才跑
+const invokedDirectly =
+  process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (invokedDirectly) {
+  main().catch((err) => {
+    process.stdout.write(JSON.stringify({ tool: 'dossier-probe', version: VERSION, fatal: String(err && err.message ? err.message : err), errors }, null, 2) + '\n');
+    process.exit(1);
+  });
+}

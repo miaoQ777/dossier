@@ -4,19 +4,20 @@
 
 ```text
 SKILL.md                    给模型的指令：什么时候启动、怎么取数、怎么组装报告
-references/report-format.md  报告长什么样：块库与写法
-references/scoring.md        五维规则与阈值口径
-scripts/                     probe.mjs 取数、rubric.mjs 判定、rubric.test.mjs 测试
+references/report-format.md 报告长什么样：块库与写法
+references/scoring.md       五维规则与阈值口径
+scripts/                    probe.mjs 取数、rubric.mjs 判定、两个 .test.mjs 测试
 ```
 
 ## 动手前
 
 ```bash
-node --test scripts/rubric.test.mjs   # 32 条，几十毫秒
+node --test scripts/rubric.test.mjs   # 判定规则 32 条
+node --test scripts/probe.test.mjs    # 取数与解析 16 条
 node scripts/probe.mjs deep --github owner/repo
 ```
 
-改规则请**同时**改 `rubric.mjs` 与 `scoring.md`，并补一条测试。两边对不上是这个仓库最容易出现的退化。
+两套都要绿再提交。改规则请**同时**改 `rubric.mjs` 与 `scoring.md`，并补一条测试；没测试锁住的行为，下一个人就会改回去。两边对不上是这个仓库最容易出现的退化。
 
 ## 提交信息
 
@@ -38,10 +39,12 @@ chore: 统一 LF 换行
 
 ## 改完记得部署
 
-如果这台机器上装了 DSH：
+如果这台机器上装了 DSH，且 skill 是通过复制安装的：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File deploy.ps1
 ```
 
-它只复制运行期需要的 6 个文件，复制完逐文件比对哈希。**先改 `E:\Skill\dossier` 再部署**——反过来改会被下一次部署覆盖。
+它只复制运行期需要的文件，复制完逐文件比对哈希。
+
+注意方向：**仓库是源，`~/.dsh/skills/dossier` 是副本**。先改仓库再部署，反过来改会被下一次部署覆盖。直接 `git clone` 进 skills 目录的装法不需要这一步。

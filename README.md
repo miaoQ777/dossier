@@ -148,15 +148,13 @@ dossier stablyai/orca
 **能出英文报告吗？**
 能。用英文提问出英文，用日文提问出日文——语言跟着你的提问走，块名由模型按语境翻，结构不变。只给一个仓库名时默认中文。
 
-**为什么这个仓库 100% JavaScript？**
+**为什么这里几乎全是 JavaScript？**
 
-两件事叠在一起。
+GitHub 的语言条只算代码文件，Markdown 不计入。`SKILL.md` 和 `references/` 加起来 546 行，在那根条上一个像素都没有；代码只有 `scripts/` 下那几个文件，比例自然偏向 JavaScript（`deploy.ps1` 会单独占一小块 PowerShell）。
 
-第一，GitHub 的语言条只算代码文件，Markdown 不计入。`SKILL.md`、`references/` 加起来 546 行，在那根条上一个像素都没有。
+另外那根条是 GitHub 侧异步算的，会停在某一次推送不回。改代码期间它一度卡在第一次提交的 13027 字节上：`GET /repos/miaoQ777/dossier/languages` 返回 `{"JavaScript":13027}`，跟 `git cat-file -s 5af4945:scripts/probe.mjs` 一模一样。换成 SSH 推送之后它自己重算成了现在的数字。
 
-第二，那根条是 GitHub 侧异步算的，会停在某一次推送不回。实测 `GET /repos/miaoQ777/dossier/languages` 返回 `{"JavaScript":13027}`，而 `git cat-file -s 5af4945:scripts/probe.mjs` 正好也是 13027——它记的还是第一次提交那一版的字节数。之后两次推送把 `probe.mjs` 改到 17779 字节、又加了 `rubric.mjs`，这个数字没动。
-
-所以它不是「我们的代码只有这么多」，是 GitHub 的派生统计没跟上。代码本身在 `scripts/` 里，`node --test scripts/rubric.test.mjs` 能直接验。
+所以看到这个数字不动，先怀疑 GitHub 的派生统计，别怀疑代码。代码在 `scripts/` 里，`node --test scripts/rubric.test.mjs scripts/probe.test.mjs` 能直接验。
 
 ## 目录
 
@@ -167,7 +165,8 @@ dossier/
   references/report-format.md  报告用哪些块、怎么写不废话
   scripts/probe.mjs            取数 + 出基线，零依赖
   scripts/rubric.mjs           阈值与规则（唯一真源）
-  scripts/rubric.test.mjs      边界自测，node --test 跑
+  scripts/rubric.test.mjs      判定规则的边界自测
+  scripts/probe.test.mjs       取数与解析的自测（归一化、候选过滤）
   deploy.ps1                   部署到 ~/.dsh/skills/dossier 并校验哈希
   CHANGELOG.md                 每个版本改了什么
   CONTRIBUTING.md              改之前先看这个

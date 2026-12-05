@@ -2,6 +2,26 @@
 
 本文件记录 dossier 的显著变化。版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.5.2] - 2026-12-05
+
+这一版没有新功能，补的是取数层的测试和几处对不上的文档。
+
+### 新增
+
+- `scripts/probe.test.mjs`：16 条测试覆盖 `normalizeRepo`（`.git`、深链接、SSH 地址、内部空格、非 GitHub 主机、空值）与 `pickCandidates`（fork/归档剔除、同名优先、limit 截断）
+- `probe.mjs` 导出 `normalizeRepo` 与 `pickCandidates`，并把 `main()` 改成只在直接执行时运行，可被 import
+- CI 改为跑两套测试，共 48 条（原 32 条 + 新 16 条）
+
+### 修复
+
+- `SECURITY.md` 说「不读环境变量里的 token」，与 `probe.mjs` 实际读 `GITHUB_TOKEN` 的行为矛盾，已改成如实描述
+- `CHANGELOG` 里指向 v1.0.0 与 v1.4.0 的 compare 链接断链，补打这两个 tag
+
+### 文档
+
+- `README.en.md` 同步到 1.5.1：目录树补齐、语言条 FAQ 重写、加 CI 徽章
+- `CONTRIBUTING.md` 去掉作者本机的盘符路径，改为通用说法
+
 ## [1.5.1] - 2026-12-05
 
 ### 文档

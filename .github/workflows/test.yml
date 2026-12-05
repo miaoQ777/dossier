@@ -6,12 +6,13 @@ on:
   pull_request:
 
 jobs:
-  rubric:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      # 只跑不联网的那一半：规则与派生。probe 需要真接口，不放进 CI。
-      - run: node --test scripts/rubric.test.mjs
+      # 两套都是离线的：rubric 是纯函数，probe.test 只测归一化与候选过滤，
+      # 不碰网络（probe.mjs 的 main 在被 import 时不执行）。
+      - run: node --test scripts/rubric.test.mjs scripts/probe.test.mjs

@@ -7,6 +7,7 @@ English · **[简体中文](README.md)**
 [![License](https://img.shields.io/badge/license-MIT-3da639?style=flat)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%E2%89%A518-3c873a?style=flat)](https://nodejs.org)
 [![Agent Skill](https://img.shields.io/badge/agent-skill-6e40c9?style=flat)](#)
+[![tests](https://github.com/miaoQ777/dossier/actions/workflows/test.yml/badge.svg)](https://github.com/miaoQ777/dossier/actions/workflows/test.yml)
 
 Not a leaderboard. Not "trending this week".
 
@@ -118,18 +119,33 @@ It creates one directory: `.dossier/`.
 **Can I get the report in English?**
 Yes. The report follows the language you ask in — English question, English report; Japanese question, Japanese report. Block names are translated by the model; the structure stays identical. A bare repo name alone won't switch it, so that case falls back to Chinese.
 
-**Why is this repo 100% JavaScript?**
-GitHub's language bar counts code files only — Markdown is excluded. The only code here is a 13 KB `probe.mjs`, hence 100%. Skills are not "written in JS"; most are pure Markdown.
+**Why is this repo almost all JavaScript?**
+
+GitHub's language bar counts code files only — Markdown is excluded. `SKILL.md` plus `references/` is 546 lines and contributes zero pixels to that bar; the code is what lives in `scripts/`, so the proportion leans JavaScript (`deploy.ps1` accounts for its own small PowerShell slice).
+
+That bar is also computed asynchronously by GitHub and can stall on a single push. While the code was changing it sat frozen at 13,027 bytes from the very first commit: `GET /repos/miaoQ777/dossier/languages` returned `{"JavaScript":13027}`, identical to `git cat-file -s 5af4945:scripts/probe.mjs`. After switching to SSH pushes GitHub recomputed it on its own.
+
+So if that number stops moving, suspect GitHub's derived stats before you suspect the code. The code is in `scripts/`; `node --test scripts/rubric.test.mjs scripts/probe.test.mjs` proves it.
 
 ## Layout
 
 ```
 dossier/
-  SKILL.md                    main logic: steps, hard rules, self-checks
-  references/scoring.md       thresholds for the five dimensions
-  references/report-format.md which blocks a report uses, and how to avoid filler
-  scripts/probe.mjs           data fetcher, zero dependencies
+  SKILL.md                     main logic: steps, hard rules, self-checks
+  references/scoring.md        how to read the five dimensions, when the baseline may be overridden
+  references/report-format.md  which blocks a report uses, and how to avoid filler
+  scripts/probe.mjs            data fetcher + baseline, zero dependencies
+  scripts/rubric.mjs           thresholds and rules (single source of truth)
+  scripts/rubric.test.mjs      boundary tests for the judgement rules
+  scripts/probe.test.mjs       tests for fetching and parsing (normalisation, candidate filtering)
+  deploy.ps1                   copy into ~/.dsh/skills/dossier and verify hashes
+  CHANGELOG.md                 what changed in each version
+  CONTRIBUTING.md              read before you change anything
 ```
+
+## Version
+
+Semantic versioning. What changed and why lives in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
