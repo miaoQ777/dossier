@@ -14,14 +14,24 @@
 
 ## 装
 
+**PowerShell**（Windows）
+
+```powershell
+git clone https://github.com/miaoQ777/dossier "$env:USERPROFILE\.dsh\skills\dossier"
+```
+
+**bash / zsh**（macOS、Linux、WSL）
+
 ```bash
 git clone https://github.com/miaoQ777/dossier ~/.dsh/skills/dossier
 ```
 
+Git 不会展开 `~`，Windows 的 PowerShell 也不会。所以在 Windows 上必须写完整路径——写成 `~/.dsh/...` 会克隆出一个名叫 `~` 的文件夹，skills 目录里什么都不变，而且命令照样返回成功。
+
 | 工具 | skills 目录 |
 |---|---|
-| DeepSeek Harness | `~/.dsh/skills/dossier` |
-| Claude Code | `~/.claude/skills/dossier` |
+| DeepSeek Harness | `~/.dsh/skills/dossier`（Windows：`%USERPROFILE%\.dsh\skills\dossier`） |
+| Claude Code | `~/.claude/skills/dossier`（Windows：`%USERPROFILE%\.claude\skills\dossier`） |
 | 其他 | 它自己的 skills 目录 |
 
 要求 Node 18+。零依赖，`probe.mjs` 只用 Node 内置的 `fetch`。放进去就生效，不用重启。

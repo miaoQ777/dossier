@@ -17,7 +17,7 @@
  * If a number is not in this output, the report says 「未获取」 — it never estimates.
  */
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const UA = `dossier-probe/${VERSION}`;
 const TIMEOUT_MS = 20000;
 
@@ -86,6 +86,21 @@ function daysSince(iso) {
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return null;
   return Math.floor((Date.now() - t) / 86400000);
+}
+
+// 调用方（模型）经常把整条链接塞进 --github。这里统一收拾成 owner/repo，
+// 收不成就直接拒绝——宁可报错，也不要拿一个拼错的路径去请求接口。
+function normalizeRepo(input) {
+  let s = String(input == null ? '' : input).trim();
+  if (!s) return null;
+  s = s.replace(/^https?:\/\/(www\.)?github\.com\//i, '');
+  s = s.replace(/^git@github\.com:/i, '');
+  s = s.replace(/[?#].*$/, '');
+  s = s.replace(/\/+$/, '');
+  s = s.replace(/\.git$/i, '');
+  s = s.replace(/\s+/g, '');
+  const m = s.match(/^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/);
+  return m ? `${m[1]}/${m[2]}` : null;
 }
 
 function summarizeRepo(repo) {
@@ -271,8 +286,11 @@ async function deepGithub(fullName) {
       comments: i.comments,
       labels: (i.labels || []).map((l) => (typeof l === 'string' ? l : l.name)),
     }));
+    // 必须在切片之前数：recentOpenIssues 只保留最新 8 条，拿它来数 30 天，
+    // 会把「30 条全新 issue」的仓库报成 8。
     const d30 = Date.now() - 30 * 86400000;
-    out.openIssuesLast30d = out.recentOpenIssues.filter((i) => Date.parse(i.createdAt) >= d30).length;
+    out.openIssuesLast30d = realIssues.filter((i) => Date.parse(i.created_at) >= d30).length;
+    out.issueSampleNote = `最新 ${out.issueSampleSize} 条 open issue（按创建时间倒序），不是全部 issue`;
   }
 
   return out;
@@ -306,7 +324,14 @@ async function main() {
     if (data && typeof data.total_count === 'number') result.totalCount = data.total_count;
   } else if (mode === 'deep') {
     result.targets = {};
-    if (flags.github) result.targets.github = await deepGithub(String(flags.github));
+    if (flags.github) {
+      const repoId = normalizeRepo(flags.github);
+      if (!repoId) {
+        console.error(`--github 需要 owner/repo 或 https://github.com/owner/repo，收到：${flags.github}`);
+        process.exit(2);
+      }
+      result.targets.github = await deepGithub(repoId);
+    }
     if (flags.npm) result.targets.npm = await npmInfo(String(flags.npm));
     if (flags.pypi) result.targets.pypi = await pypiInfo(String(flags.pypi));
     if (!flags.github && !flags.npm && !flags.pypi) {
@@ -320,7 +345,12 @@ async function main() {
 
   result.rateLimit = rateLimit;
   result.errors = errors;
+  // degraded 是给调用方的刹车：有错误就说明这次数据不全，报告必须写明缺了哪一块。
+  // 退出码 3 = 有输出但不完整；0 = 完整；1 = 没跑起来；2 = 用法错误。
+  result.degraded = errors.length > 0;
+  result.degradedScopes = [...new Set(errors.map((e) => e.scope))];
   process.stdout.write(JSON.stringify(result, null, 2) + '\n');
+  process.exitCode = result.degraded ? 3 : 0;
 }
 
 main().catch((err) => {

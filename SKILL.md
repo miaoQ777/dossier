@@ -93,7 +93,9 @@ node <skill_dir>/scripts/probe.mjs search "<名字>"
 node <skill_dir>/scripts/probe.mjs deep --github owner/repo [--npm 包名] [--pypi 包名]
 ```
 
-一次拿全。返回里有 `errors[]`，非空就进第 6 节降级。
+一次拿全。`--github` 可以直接给整条链接，脚本会自己归一化成 `owner/repo`；归一化不成就直接报错退出，不会拼出错的路径去请求。
+
+返回里 `degraded: true`（或退出码 3）表示这次**数据不全**，`degradedScopes` 会列出没取到的部分。这种情况按「失败与降级」处理，并且在报告的「数据说明」里写明缺了哪一块——不许当作完整数据分析。
 
 需要 README 原文时，**先看 `readmeHeadings`**：标题结构已经在 probe 输出里，用它决定要抄哪几节（安装、用法、示例、常见问题），再取正文。不要把整篇 README 拉进上下文再找。
 
