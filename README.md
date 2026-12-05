@@ -146,7 +146,14 @@ dossier stablyai/orca
 能。用英文提问出英文，用日文提问出日文——语言跟着你的提问走，块名由模型按语境翻，结构不变。只给一个仓库名时默认中文。
 
 **为什么这个仓库 100% JavaScript？**
-GitHub 的语言统计只算代码文件，Markdown 不计入。我们只有一个 13 KB 的 `probe.mjs`，所以是 100% JavaScript——不是因为 skill 都是 JS 写的。
+
+两件事叠在一起。
+
+第一，GitHub 的语言条只算代码文件，Markdown 不计入。`SKILL.md`、`references/` 加起来 546 行，在那根条上一个像素都没有。
+
+第二，那根条是 GitHub 侧异步算的，会停在某一次推送不回。实测 `GET /repos/miaoQ777/dossier/languages` 返回 `{"JavaScript":13027}`，而 `git cat-file -s 5af4945:scripts/probe.mjs` 正好也是 13027——它记的还是第一次提交那一版的字节数。之后两次推送把 `probe.mjs` 改到 17779 字节、又加了 `rubric.mjs`，这个数字没动。
+
+所以它不是「我们的代码只有这么多」，是 GitHub 的派生统计没跟上。代码本身在 `scripts/` 里，`node --test scripts/rubric.test.mjs` 能直接验。
 
 ## 目录
 
