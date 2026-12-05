@@ -20,7 +20,8 @@ $files = @(
   'references\scoring.md',
   'scripts\probe.mjs',
   'scripts\rubric.mjs',
-  'scripts\rubric.test.mjs'
+  'scripts\rubric.test.mjs',
+  'scripts\probe.test.mjs'
 )
 
 Write-Host "source: $src"

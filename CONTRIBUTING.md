@@ -48,3 +48,5 @@ powershell -ExecutionPolicy Bypass -File deploy.ps1
 它只复制运行期需要的文件，复制完逐文件比对哈希。
 
 注意方向：**仓库是源，`~/.dsh/skills/dossier` 是副本**。先改仓库再部署，反过来改会被下一次部署覆盖。直接 `git clone` 进 skills 目录的装法不需要这一步。
+
+改 `deploy.ps1` 时务必保留 **UTF-8 BOM**。没有 BOM 的话，Windows PowerShell 5.1 会按 ANSI 读文件，中文注释直接把引号吃掉，报一个和真因隔了几十行的 `Missing closing '}'`。
